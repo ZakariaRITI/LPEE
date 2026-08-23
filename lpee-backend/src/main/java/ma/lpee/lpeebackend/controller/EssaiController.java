@@ -54,6 +54,11 @@ public class EssaiController {
         );
     }
 
+    @GetMapping("/mon-unite")
+    public ResponseEntity<List<EssaiResponseDTO>> getForAuthenticatedUnit() {
+        return ResponseEntity.ok(essaiService.getForAuthenticatedUnit());
+    }
+
     @GetMapping("/produit/{idProduit}")
     public ResponseEntity<List<EssaiResponseDTO>> getByProduit(
             @PathVariable Long idProduit) {

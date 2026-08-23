@@ -15,4 +15,5 @@ public interface EssaiParametreRepository extends JpaRepository<EssaiParametre, 
     List<EssaiParametre> findByParametreIdParametre(Long idParametre);
 
     Optional<EssaiParametre> findByEssaiIdEssaiAndParametreIdParametre(Long idEssai, Long idParametre);
+
 }

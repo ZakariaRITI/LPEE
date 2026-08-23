@@ -15,6 +15,8 @@ public interface EssaiService {
 
     List<EssaiResponseDTO> getAll();
 
+    List<EssaiResponseDTO> getForAuthenticatedUnit();
+
     List<EssaiResponseDTO> getByProduit(Long idProduit);
 
     List<EssaiResponseDTO> getByStatut(String statut);

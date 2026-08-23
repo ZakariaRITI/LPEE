@@ -23,6 +23,7 @@ const menuGroups = [
   { label: "Document", icon: FileText, items: [["Essai", "documents/essais"], ["Norme", "documents/normes"]] },
   { label: "Vue 360", icon: BarChart3, items: [["Accéder à la vue 360", "vue-360"]] },
 ];
+const adminOnlyPaths = ["unites", "utilisateurs", "historique"];
 
 const emptyData = { unites: [], equipements: [], essais: [], realisations: [] };
 
@@ -51,14 +52,14 @@ function BarListChart({ data, ariaLabel, emptyMessage }) {
 
 const productChartColors = ["#0877b6", "#f2b632", "#20a47b", "#7658c9", "#e46f61", "#36a4c7", "#d78b2d", "#4f78c4"];
 
-function ProductDonutChart({ data }) {
+function ProductDonutChart({ data, itemLabel = "produits", ariaLabel = "Répartition des produits par unité", emptyMessage = "Aucun produit associé à une unité." }) {
   const entries = Object.entries(data).filter(([, value]) => value > 0);
   const total = entries.reduce((sum, [, value]) => sum + value, 0);
-  if (!total) return <p className="chart-empty">Aucun produit associé à une unité.</p>;
+  if (!total) return <p className="chart-empty">{emptyMessage}</p>;
 
   let offset = 0;
   return <div className="product-donut-chart">
-    <svg viewBox="0 0 42 42" role="img" aria-label="Répartition des produits par unité">
+    <svg viewBox="0 0 42 42" role="img" aria-label={ariaLabel}>
       <circle className="donut-base" cx="21" cy="21" r="15.9155" />
       {entries.map(([label, value], index) => {
         const percentage = (value / total) * 100;
@@ -67,7 +68,7 @@ function ProductDonutChart({ data }) {
         return <circle key={label} className="product-donut-segment" cx="21" cy="21" r="15.9155" pathLength="100" stroke={productChartColors[index % productChartColors.length]} strokeDasharray={`${percentage} ${100 - percentage}`} strokeDashoffset={-segmentOffset} />;
       })}
       <text className="product-donut-total" x="21" y="20">{total}</text>
-      <text className="product-donut-label" x="21" y="25">produits</text>
+      <text className="product-donut-label" x="21" y="25">{itemLabel}</text>
     </svg>
     <div className="product-donut-legend">
       {entries.map(([label, value], index) => <div key={label}>
@@ -90,25 +91,28 @@ function Dashboard({ onLogout }) {
   const [isLoading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [currentUser, setCurrentUser] = useState(null);
+  const [unitStats, setUnitStats] = useState(null);
+  const [isAdmin, setAdmin] = useState(false);
   const [session] = useState(() => JSON.parse(localStorage.getItem("lpee_session") || "null"));
 
   useEffect(() => {
     let active = true;
-    const requests = [
-      ["unites", "/api/unites"],
-      ["equipements", "/api/equipements"],
-      ["essais", "/api/essais"],
-      ["realisations", "/api/realisations-essais"],
-      ["currentUser", `/api/utilisateurs/${session?.idUser}`],
-    ];
-
-    Promise.all(requests.map(([key, endpoint]) => api.get(endpoint).then(({ data: response }) => [key, response])))
-      .then((responses) => {
+    api.get("/api/dashboard/mon-unite")
+      .then(async ({ data: dashboardContext }) => {
         if (!active) return;
-        const result = Object.fromEntries(responses);
-        setCurrentUser(result.currentUser);
-        delete result.currentUser;
-        setData(result);
+        const admin = dashboardContext.role === "ADMIN";
+        setAdmin(admin);
+        setCurrentUser({ nomUser: dashboardContext.nomUser, email: dashboardContext.email });
+        if (!admin) {
+          setUnitStats(dashboardContext);
+          return;
+        }
+        const requests = [
+          ["unites", "/api/unites"], ["equipements", "/api/equipements"],
+          ["essais", "/api/essais"], ["realisations", "/api/realisations-essais"],
+        ];
+        const responses = await Promise.all(requests.map(([key, endpoint]) => api.get(endpoint).then(({ data: response }) => [key, response])));
+        if (active) setData(Object.fromEntries(responses));
       })
       .catch((error) => {
         if (error.response?.status === 401) {
@@ -122,7 +126,7 @@ function Dashboard({ onLogout }) {
       .finally(() => active && setLoading(false));
 
     return () => { active = false; };
-  }, [navigate, onLogout, session?.idUser]);
+  }, [navigate, onLogout]);
 
   useEffect(() => {
     if (!isProfileOpen) return undefined;
@@ -166,6 +170,12 @@ function Dashboard({ onLogout }) {
   }, [data.essais, data.realisations, data.unites]);
   const activePath = location.pathname.replace("/dashboard/", "") || "accueil";
 
+  useEffect(() => {
+    if (!isLoading && !isAdmin && adminOnlyPaths.includes(activePath)) {
+      navigate("/dashboard", { replace: true });
+    }
+  }, [activePath, isAdmin, isLoading, navigate]);
+
   const toggleMenu = (label) => setOpenMenus((current) => {
     const next = new Set(current);
     next.has(label) ? next.delete(label) : next.add(label);
@@ -179,6 +189,7 @@ function Dashboard({ onLogout }) {
       <button className="mobile-menu" onClick={() => setSidebarOpen(true)} aria-label="Ouvrir le menu"><Menu /></button>
       <Link className="topbar-brand" to="/dashboard" aria-label="Accueil LPEE"><span className="logo-display"><img src="/images/logo_LPEE.png" alt="LPEE" /></span></Link>
       <div className="topbar-title"><span>Référentiel LPEE</span><small>Gestion des essais de laboratoire</small></div>
+      {!isAdmin && !isLoading && unitStats && <div className="topbar-unit" aria-label={`Votre unité : ${unitStats.nomUnite}, code ${unitStats.codeUnite}`}><Building2 size={19} /><span><small>Votre unité</small><strong title={unitStats.nomUnite}>{unitStats.nomUnite}</strong></span><b>{unitStats.codeUnite}</b></div>}
       <div className="topbar-actions">
         <div className="profile-area" ref={profileAreaRef}>
           <button className="profile-trigger" onClick={() => setProfileOpen((open) => !open)} aria-expanded={isProfileOpen} aria-label="Ouvrir le profil utilisateur">
@@ -196,11 +207,12 @@ function Dashboard({ onLogout }) {
       <div className="sidebar-mobile-head"><img src="/images/Lpee-logo.png" alt="LPEE" /><button onClick={closeSidebar} aria-label="Fermer le menu"><X /></button></div>
       <NavLink className="dashboard-link" to="/dashboard" end onClick={closeSidebar}><LayoutDashboard size={20} />Tableau de bord</NavLink>
       <nav aria-label="Navigation principale">
-        {menuGroups.map(({ label, icon: Icon, items }) => {
+        {menuGroups.filter((group) => isAdmin || group.label !== "Administration").map(({ label, icon: Icon, items }) => {
           const expanded = openMenus.has(label);
+          const visibleItems = isAdmin ? items : items.filter(([, path]) => path !== "unites");
           return <div className="nav-group" key={label}>
             <button className="nav-group-toggle" onClick={() => toggleMenu(label)} aria-expanded={expanded}><span><Icon size={19} />{label}</span>{expanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}</button>
-            {expanded && <div className="submenu">{items.map(([item, path]) => <NavLink key={`${label}-${path}`} to={`/dashboard/${path}`} className={({ isActive }) => isActive || activePath === path ? "active" : ""} onClick={closeSidebar}>{item}</NavLink>)}</div>}
+            {expanded && <div className="submenu">{visibleItems.map(([item, path]) => <NavLink key={`${label}-${path}`} to={`/dashboard/${path}`} className={({ isActive }) => isActive || activePath === path ? "active" : ""} onClick={closeSidebar}>{item}</NavLink>)}</div>}
           </div>;
         })}
       </nav>
@@ -209,18 +221,18 @@ function Dashboard({ onLogout }) {
     {isSidebarOpen && <button className="sidebar-backdrop" aria-label="Fermer le menu" onClick={closeSidebar} />}
 
     <main className="dashboard-content">
-      {activePath === "unites" ? <Unite /> : activePath === "produits" ? <Produit /> : activePath === "equipements" ? <Equipement /> : activePath === "normes" ? <Norme /> : activePath === "essais" ? <Essai /> : activePath === "utilisateurs" ? <Utilisateur /> : activePath === "historique" ? <Historique /> : activePath === "profil" ? <Profil /> : activePath === "vue-360" ? <Vue360 /> : <>
+      {activePath === "unites" ? (!isLoading && isAdmin ? <Unite /> : null) : activePath === "produits" ? <Produit /> : activePath === "equipements" ? <Equipement /> : activePath === "normes" ? <Norme /> : activePath === "essais" ? <Essai isAdmin={isAdmin} assignedUnit={unitStats} roleResolved={Boolean(currentUser)} /> : activePath === "utilisateurs" ? (!isLoading && isAdmin ? <Utilisateur /> : null) : activePath === "historique" ? (!isLoading && isAdmin ? <Historique /> : null) : activePath === "profil" ? <Profil /> : activePath === "vue-360" ? <Vue360 isAdmin={isAdmin} roleResolved={Boolean(currentUser)} /> : <>
       <section className="dashboard-heading"><div><p className="dashboard-eyebrow">Vue d’ensemble</p><h1>Tableau de bord</h1><p>Suivez l’état de votre référentiel des essais de laboratoire.</p></div><span className="live-status"><i />Données en temps réel</span></section>
       {loadError && <p className="dashboard-error" role="alert">{loadError}</p>}
       <section className="kpi-grid" aria-label="Indicateurs clés">
-        <article className="kpi-card"><span className="kpi-icon blue"><Beaker /></span><div><p>Essai</p><strong>{isLoading ? "—" : stats.essais}</strong></div></article>
-        <article className="kpi-card"><span className="kpi-icon yellow"><Wrench /></span><div><p>Équipement</p><strong>{isLoading ? "—" : stats.equipements}</strong></div></article>
-        <article className="kpi-card"><span className="kpi-icon green"><Building2 /></span><div><p>Unité régionale</p><strong>{isLoading ? "—" : stats.regionales}</strong></div></article>
-        <article className="kpi-card"><span className="kpi-icon purple"><Building2 /></span><div><p>Unité spécialisée</p><strong>{isLoading ? "—" : stats.specialisees}</strong></div></article>
+        <article className="kpi-card"><span className="kpi-icon blue"><Beaker /></span><div><p>{isAdmin ? "Essai" : "Essais"}</p><strong>{isLoading ? "—" : isAdmin ? stats.essais : unitStats?.nombreEssais}</strong></div></article>
+        <article className="kpi-card"><span className="kpi-icon yellow">{isAdmin ? <Wrench /> : <Boxes />}</span><div><p>{isAdmin ? "Équipement" : "Produits"}</p><strong>{isLoading ? "—" : isAdmin ? stats.equipements : unitStats?.nombreProduits}</strong></div></article>
+        <article className="kpi-card"><span className="kpi-icon green">{isAdmin ? <Building2 /> : <Wrench />}</span><div><p>{isAdmin ? "Unité régionale" : "Équipements"}</p><strong>{isLoading ? "—" : isAdmin ? stats.regionales : unitStats?.nombreEquipements}</strong></div></article>
+        <article className="kpi-card"><span className="kpi-icon purple">{isAdmin ? <Building2 /> : <BookOpen />}</span><div><p>{isAdmin ? "Unité spécialisée" : "Familles de produits"}</p><strong>{isLoading ? "—" : isAdmin ? stats.specialisees : unitStats?.nombreFamilles}</strong></div></article>
       </section>
       <section className="charts-grid">
-        <article className="chart-card"><div className="chart-heading"><div><h2>Répartition des essais par unité</h2><p>Essais regroupés par unité.</p></div><Building2 size={21} /></div>{isLoading ? <p className="chart-empty">Chargement des données…</p> : <BarListChart data={essaisParUnite} ariaLabel="Nombre d’essais par unité" emptyMessage="Aucun essai disponible." />}</article>
-        <article className="chart-card"><div className="chart-heading"><div><h2>Répartition des produits par unité</h2><p>Produits distincts associés aux essais de chaque unité.</p></div><Boxes size={21} /></div>{isLoading ? <p className="chart-empty">Chargement des données…</p> : <ProductDonutChart data={produitsParUnite} />}</article>
+        <article className="chart-card"><div className="chart-heading"><div><h2>{isAdmin ? "Répartition des essais par unité" : "Répartition des essais par produit"}</h2><p>{isAdmin ? "Essais regroupés par unité." : `Essais du référentiel associés à ${unitStats?.nomUnite || "votre unité"}.`}</p></div>{isAdmin ? <Building2 size={21} /> : <Boxes size={21} />}</div>{isLoading ? <p className="chart-empty">Chargement des données…</p> : <BarListChart data={isAdmin ? essaisParUnite : unitStats?.essaisParProduit || {}} ariaLabel={isAdmin ? "Nombre d’essais par unité" : "Nombre d’essais par produit dans l’unité"} emptyMessage="Aucun essai disponible." />}</article>
+        <article className="chart-card"><div className="chart-heading"><div><h2>{isAdmin ? "Répartition des produits par unité" : "Utilisation des équipements"}</h2><p>{isAdmin ? "Produits distincts associés aux essais de chaque unité." : "Équipements associés aux essais de l’unité."}</p></div>{isAdmin ? <Boxes size={21} /> : <Wrench size={21} />}</div>{isLoading ? <p className="chart-empty">Chargement des données…</p> : <ProductDonutChart data={isAdmin ? produitsParUnite : unitStats?.utilisationsParEquipement || {}} itemLabel={isAdmin ? "produits" : "utilisations"} ariaLabel={isAdmin ? "Répartition des produits par unité" : "Utilisation des équipements de l’unité"} emptyMessage={isAdmin ? "Aucun produit associé à une unité." : "Aucun équipement associé aux essais de l’unité."} />}</article>
       </section>
       </>}
     </main>

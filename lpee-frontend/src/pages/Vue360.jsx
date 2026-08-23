@@ -34,31 +34,34 @@ function EssaiSearchSelect({ value, options, loading, onChange }) {
   return <div className={`view360-essai-select ${open ? "open" : ""}`} ref={rootRef}><button type="button" className="view360-essai-trigger" onClick={() => setOpen((current) => !current)} aria-expanded={open} disabled={loading}><span>{loading ? "Chargement des essais…" : selected ? `${selected.numeroEssai}${selected.libelle ? ` — ${selected.libelle}` : ""}` : "Sélectionnez un essai"}</span><ChevronDown size={17} /></button>{open && <div className="view360-essai-menu"><label className="view360-essai-filter"><Search size={16} /><input autoFocus type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher par numéro ou libellé" /></label><div className="view360-essai-options" role="listbox">{filtered.length ? filtered.map((item) => <button type="button" role="option" aria-selected={item.numeroEssai === value} key={item.idEssai} onClick={() => { onChange(item.numeroEssai); setOpen(false); setQuery(""); }}><strong>{item.numeroEssai}</strong>{item.libelle && <small>{item.libelle}</small>}</button>) : <p>Aucun essai disponible</p>}</div></div>}</div>;
 }
 
-function Vue360() {
+function Vue360({ isAdmin, roleResolved }) {
   const printRef = useRef(null);
   const [form, setForm] = useState({ typeUnite: "", numeroEssai: "" });
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [searching, setSearching] = useState(false);
   const [selectionData, setSelectionData] = useState({ essais: [], realisations: [], unites: [] });
-  const [loadingEssais, setLoadingEssais] = useState(false);
+  const [loadingEssais, setLoadingEssais] = useState(true);
 
   useEffect(() => {
-    if (!form.typeUnite) return;
+    if (!roleResolved || (isAdmin && !form.typeUnite)) return undefined;
     let active = true;
-    Promise.all([api.get("/api/essais"), api.get("/api/realisations-essais"), api.get("/api/unites")])
-      .then(([essais, realisations, unites]) => { if (active) setSelectionData({ essais: essais.data, realisations: realisations.data, unites: unites.data }); })
+    Promise.all(isAdmin
+      ? [api.get("/api/essais"), api.get("/api/realisations-essais"), api.get("/api/unites")]
+      : [api.get("/api/essais/mon-unite"), api.get("/api/realisations-essais/mon-unite"), api.get("/api/unites/mon-unite")])
+      .then(([essais, realisations, unites]) => { if (active) setSelectionData({ essais: essais.data, realisations: realisations.data, unites: isAdmin ? unites.data : [unites.data] }); })
       .catch(() => active && setError("Impossible de charger la liste des essais disponibles."))
       .finally(() => active && setLoadingEssais(false));
     return () => { active = false; };
-  }, [form.typeUnite]);
+  }, [form.typeUnite, isAdmin, roleResolved]);
 
   const availableEssais = useMemo(() => {
+    if (!isAdmin) return selectionData.essais.filter(isActive);
     if (!form.typeUnite) return [];
     const unitIds = new Set(selectionData.unites.filter((item) => isActive(item) && normalize(item.typeUnite) === normalize(form.typeUnite)).map((item) => item.idUnite));
     const essaiIds = new Set(selectionData.realisations.filter((item) => isActive(item) && unitIds.has(item.idUnite)).map((item) => item.idEssai));
     return selectionData.essais.filter((item) => isActive(item) && essaiIds.has(item.idEssai));
-  }, [form.typeUnite, selectionData]);
+  }, [form.typeUnite, isAdmin, selectionData]);
 
   useEffect(() => {
     const fitToSinglePage = () => {
@@ -84,25 +87,26 @@ function Vue360() {
   const search = async (event) => {
     event.preventDefault();
     setError(""); setResult(null);
-    if (!form.typeUnite || !form.numeroEssai.trim()) {
-      setError("Le type d’unité et le numéro de l’essai sont obligatoires.");
+    if ((isAdmin && !form.typeUnite) || !form.numeroEssai.trim()) {
+      setError(isAdmin ? "Le type d’unité et le numéro de l’essai sont obligatoires." : "Veuillez sélectionner un essai.");
       return;
     }
 
     setSearching(true);
     try {
       const endpoints = [
-        ["essais", "/api/essais"], ["realisations", "/api/realisations-essais"], ["unites", "/api/unites"], ["regions", "/api/regions"],
+        ["essais", isAdmin ? "/api/essais" : "/api/essais/mon-unite"], ["realisations", isAdmin ? "/api/realisations-essais" : "/api/realisations-essais/mon-unite"], ["unites", isAdmin ? "/api/unites" : "/api/unites/mon-unite"], ["regions", "/api/regions"],
         ["produits", "/api/produits"], ["familles", "/api/familles-produits"], ["equipementLinks", "/api/equipements-essais"],
         ["equipements", "/api/equipements"], ["marques", "/api/marques"], ["normeLinks", "/api/conformites-normes"],
         ["normes", "/api/normes"], ["organismes", "/api/organismes"], ["parametreLinks", "/api/essais-parametres"], ["parametres", "/api/parametres"],
       ];
       const responses = await Promise.all(endpoints.map(async ([key, endpoint]) => [key, (await api.get(endpoint)).data]));
       const data = Object.fromEntries(responses);
+      if (!isAdmin) data.unites = [data.unites];
       const essai = data.essais.find((item) => normalize(item.numeroEssai) === normalize(form.numeroEssai) && isActive(item));
-      const realisations = essai ? data.realisations.filter((item) => item.idEssai === essai.idEssai && isActive(item) && normalize(findBy(data.unites, "idUnite", item.idUnite)?.typeUnite) === normalize(form.typeUnite)) : [];
+      const realisations = essai ? data.realisations.filter((item) => item.idEssai === essai.idEssai && isActive(item) && (!isAdmin || normalize(findBy(data.unites, "idUnite", item.idUnite)?.typeUnite) === normalize(form.typeUnite))) : [];
       if (!essai || !realisations.length) {
-        setError(`Aucun essai « ${form.numeroEssai.trim()} » n’est réalisé dans une unité ${form.typeUnite.toLowerCase()}.`);
+        setError(isAdmin ? `Aucun essai « ${form.numeroEssai.trim()} » n’est réalisé dans une unité ${form.typeUnite.toLowerCase()}.` : "Cet essai n’est pas affecté à votre unité.");
         return;
       }
 
@@ -127,10 +131,10 @@ function Vue360() {
 
   return <section className="unite-page view360-page">
     <div className="page-heading"><div><p className="dashboard-eyebrow">Vue 360</p><h1>Vue complète d’un essai</h1><p>Retrouvez toutes les informations liées à un essai et à son unité de réalisation.</p></div><span className="page-heading-icon"><Search /></span></div>
-    <article className="unite-form-card view360-search"><div className="form-card-heading"><div><h2>Rechercher un essai</h2><p>Renseignez le numéro exact et le type d’unité concerné.</p></div></div>
+    <article className="unite-form-card view360-search"><div className="form-card-heading"><div><h2>Rechercher un essai</h2><p>{isAdmin ? "Renseignez le numéro exact et le type d’unité concerné." : "Sélectionnez un essai affecté à votre unité."}</p></div></div>
       <form className="unite-form" onSubmit={search}><div className="form-grid">
-        <div className="form-field"><label htmlFor="view360-type">Type d’unité <b>*</b></label><select id="view360-type" value={form.typeUnite} onChange={(event) => { setForm({ typeUnite: event.target.value, numeroEssai: "" }); setLoadingEssais(Boolean(event.target.value)); setResult(null); setError(""); }}><option value="">Sélectionnez</option><option value="Régionale">Régionale</option><option value="Spécialisée">Spécialisée</option></select></div>
-        <div className="form-field"><label>Essai <b>*</b></label>{form.typeUnite ? <EssaiSearchSelect key={form.typeUnite} value={form.numeroEssai} options={availableEssais} loading={loadingEssais} onChange={(numeroEssai) => setForm((current) => ({ ...current, numeroEssai }))} /> : <button type="button" className="view360-essai-trigger" disabled>Sélectionnez d’abord un type d’unité</button>}</div>
+        {isAdmin && <div className="form-field"><label htmlFor="view360-type">Type d’unité <b>*</b></label><select id="view360-type" value={form.typeUnite} onChange={(event) => { setForm({ typeUnite: event.target.value, numeroEssai: "" }); setLoadingEssais(Boolean(event.target.value)); setResult(null); setError(""); }}><option value="">Sélectionnez</option><option value="Régionale">Régionale</option><option value="Spécialisée">Spécialisée</option></select></div>}
+        <div className="form-field"><label>Essai <b>*</b></label>{!isAdmin || form.typeUnite ? <EssaiSearchSelect key={isAdmin ? form.typeUnite : "assigned-unit"} value={form.numeroEssai} options={availableEssais} loading={loadingEssais} onChange={(numeroEssai) => setForm((current) => ({ ...current, numeroEssai }))} /> : <button type="button" className="view360-essai-trigger" disabled>Sélectionnez d’abord un type d’unité</button>}</div>
       </div>{error && <p className="form-global-error" role="alert">{error}</p>}<div className="form-actions"><button className="save-button" disabled={searching}>{searching ? "Recherche…" : <><Search size={17} />Rechercher</>}</button></div></form>
     </article>
 

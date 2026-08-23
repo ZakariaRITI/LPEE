@@ -11,6 +11,7 @@ import ma.lpee.lpeebackend.mapper.EssaiMapper;
 import ma.lpee.lpeebackend.repository.EssaiRepository;
 import ma.lpee.lpeebackend.repository.ProduitRepository;
 import ma.lpee.lpeebackend.service.EssaiService;
+import ma.lpee.lpeebackend.security.AuthenticatedUserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +25,7 @@ public class EssaiServiceImpl implements EssaiService {
     private final EssaiRepository essaiRepository;
     private final ProduitRepository produitRepository;
     private final EssaiMapper essaiMapper;
+    private final AuthenticatedUserService authenticatedUserService;
 
     @Override
     public EssaiResponseDTO create(EssaiRequestDTO requestDTO) {
@@ -86,6 +88,16 @@ public class EssaiServiceImpl implements EssaiService {
     public List<EssaiResponseDTO> getAll() {
 
         return essaiRepository.findAll()
+                .stream()
+                .map(essaiMapper::toResponseDTO)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<EssaiResponseDTO> getForAuthenticatedUnit() {
+        Long unitId = authenticatedUserService.getAuthenticatedUser().getUnite().getIdUnite();
+        return essaiRepository.findActiveByUnite(unitId)
                 .stream()
                 .map(essaiMapper::toResponseDTO)
                 .toList();

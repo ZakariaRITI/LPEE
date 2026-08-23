@@ -44,6 +44,11 @@ public class RealisationEssaiController {
         );
     }
 
+    @GetMapping("/mon-unite")
+    public ResponseEntity<List<RealisationEssaiResponseDTO>> findForAuthenticatedUnit() {
+        return ResponseEntity.ok(realisationEssaiService.findForAuthenticatedUnit());
+    }
+
     @PutMapping("/{id}")
     public ResponseEntity<RealisationEssaiResponseDTO> update(
             @PathVariable Long id,

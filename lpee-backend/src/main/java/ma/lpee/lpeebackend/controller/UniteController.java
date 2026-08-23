@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import ma.lpee.lpeebackend.dto.request.UniteRequestDTO;
 import ma.lpee.lpeebackend.dto.response.UniteResponseDTO;
 import ma.lpee.lpeebackend.service.UniteService;
+import ma.lpee.lpeebackend.security.AuthenticatedUserService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -20,6 +21,7 @@ import java.util.List;
 public class UniteController {
 
     private final UniteService uniteService;
+    private final AuthenticatedUserService authenticatedUserService;
 
 
     @PostMapping
@@ -49,6 +51,12 @@ public class UniteController {
         return ResponseEntity.ok(
                 uniteService.getAll()
         );
+    }
+
+    @GetMapping("/mon-unite")
+    public ResponseEntity<UniteResponseDTO> getAuthenticatedUserUnit() {
+        Long unitId = authenticatedUserService.getAuthenticatedUser().getUnite().getIdUnite();
+        return ResponseEntity.ok(uniteService.getById(unitId));
     }
 
     @GetMapping(params = {"page", "size"})

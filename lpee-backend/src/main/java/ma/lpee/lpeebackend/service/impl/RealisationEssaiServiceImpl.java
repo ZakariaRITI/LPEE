@@ -7,11 +7,8 @@ import ma.lpee.lpeebackend.entity.RealisationEssai;
 import ma.lpee.lpeebackend.exception.ResourceNotFoundException;
 import ma.lpee.lpeebackend.mapper.RealisationEssaiMapper;
 import ma.lpee.lpeebackend.repository.RealisationEssaiRepository;
-import ma.lpee.lpeebackend.repository.UtilisateurRepository;
 import ma.lpee.lpeebackend.service.RealisationEssaiService;
 import ma.lpee.lpeebackend.security.AuthenticatedUserService;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,30 +22,27 @@ public class RealisationEssaiServiceImpl implements RealisationEssaiService {
 
     private final RealisationEssaiRepository realisationEssaiRepository;
     private final RealisationEssaiMapper realisationEssaiMapper;
-    private final UtilisateurRepository utilisateurRepository;
     private final AuthenticatedUserService authenticatedUserService;
 
     @Override
     public RealisationEssaiResponseDTO create(RealisationEssaiRequestDTO dto) {
 
         RealisationEssai entity = realisationEssaiMapper.toEntity(dto);
+        applyAuthenticatedUnit(entity);
 
         entity.setCreeLe(LocalDateTime.now());
-        entity.setCreePar(getAuthenticatedUserId());
+        entity.setCreePar(authenticatedUserService.getAuthenticatedUserId());
 
         RealisationEssai savedEntity = realisationEssaiRepository.save(entity);
 
         return realisationEssaiMapper.toResponseDTO(savedEntity);
     }
 
-    private Long getAuthenticatedUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw new ResourceNotFoundException("Utilisateur authentifié introuvable.");
+    private void applyAuthenticatedUnit(RealisationEssai entity) {
+        var user = authenticatedUserService.getAuthenticatedUser();
+        if (!"ADMIN".equals(user.getRole().getCodeRole())) {
+            entity.setUnite(user.getUnite());
         }
-        return utilisateurRepository.findByMatricule(authentication.getName())
-                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur authentifié introuvable."))
-                .getIdUser();
     }
 
     @Override
@@ -84,6 +78,7 @@ public class RealisationEssaiServiceImpl implements RealisationEssaiService {
                 ));
 
         realisationEssaiMapper.updateEntityFromDto(dto, entity);
+        applyAuthenticatedUnit(entity);
 
         Long authenticatedUserId = authenticatedUserService.getAuthenticatedUserId();
         entity.setModifieLe(LocalDateTime.now());
@@ -128,6 +123,16 @@ public class RealisationEssaiServiceImpl implements RealisationEssaiService {
     public List<RealisationEssaiResponseDTO> findByUnite(Long idUnite) {
 
         return realisationEssaiRepository.findByUniteIdUnite(idUnite)
+                .stream()
+                .map(realisationEssaiMapper::toResponseDTO)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<RealisationEssaiResponseDTO> findForAuthenticatedUnit() {
+        Long unitId = authenticatedUserService.getAuthenticatedUser().getUnite().getIdUnite();
+        return realisationEssaiRepository.findByUniteIdUnite(unitId)
                 .stream()
                 .map(realisationEssaiMapper::toResponseDTO)
                 .toList();

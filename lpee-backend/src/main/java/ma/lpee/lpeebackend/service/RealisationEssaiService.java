@@ -21,6 +21,8 @@ public interface RealisationEssaiService {
 
     List<RealisationEssaiResponseDTO> findByUnite(Long idUnite);
 
+    List<RealisationEssaiResponseDTO> findForAuthenticatedUnit();
+
     List<RealisationEssaiResponseDTO> findByCreePar(Long idUser);
 
     List<RealisationEssaiResponseDTO> findByStatut(String statut);
