@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import ma.lpee.lpeebackend.dto.request.RegionRequestDTO;
 import ma.lpee.lpeebackend.dto.response.RegionResponseDTO;
 import ma.lpee.lpeebackend.entity.Region;
+import ma.lpee.lpeebackend.exception.DuplicateResourceException;
 import ma.lpee.lpeebackend.exception.ResourceNotFoundException;
 import ma.lpee.lpeebackend.mapper.RegionMapper;
 import ma.lpee.lpeebackend.repository.RegionRepository;
@@ -25,6 +26,12 @@ public class RegionServiceImpl implements RegionService {
 
     @Override
     public RegionResponseDTO create(RegionRequestDTO dto) {
+
+        if (regionRepository.existsByCodeRegion(dto.getCodeRegion())) {
+            throw new DuplicateResourceException(
+                    "Une région avec le code '" + dto.getCodeRegion() + "' existe déjà"
+            );
+        }
 
         Region entity = regionMapper.toEntity(dto);
 
@@ -73,6 +80,13 @@ public class RegionServiceImpl implements RegionService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Région introuvable avec l'id : " + id
                 ));
+
+        if (!entity.getCodeRegion().equals(dto.getCodeRegion())
+                && regionRepository.existsByCodeRegion(dto.getCodeRegion())) {
+            throw new DuplicateResourceException(
+                    "Une région avec le code '" + dto.getCodeRegion() + "' existe déjà"
+            );
+        }
 
         regionMapper.updateEntityFromDto(dto, entity);
 

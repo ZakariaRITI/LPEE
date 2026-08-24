@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import ma.lpee.lpeebackend.dto.request.UtilisateurRequestDTO;
 import ma.lpee.lpeebackend.dto.response.UtilisateurResponseDTO;
 import ma.lpee.lpeebackend.entity.Utilisateur;
+import ma.lpee.lpeebackend.exception.BadRequestException;
 import ma.lpee.lpeebackend.exception.DuplicateResourceException;
 import ma.lpee.lpeebackend.exception.ResourceNotFoundException;
 import ma.lpee.lpeebackend.mapper.UtilisateurMapper;
@@ -30,6 +31,10 @@ public class UtilisateurServiceImpl implements UtilisateurService {
 
     @Override
     public UtilisateurResponseDTO create(UtilisateurRequestDTO dto) {
+
+        if (dto.getMotDePasse() == null) {
+            throw new BadRequestException("Le mot de passe est obligatoire");
+        }
 
         if (utilisateurRepository.existsByMatricule(dto.getMatricule())) {
             throw new DuplicateResourceException(
@@ -129,10 +134,9 @@ public class UtilisateurServiceImpl implements UtilisateurService {
 
         utilisateurMapper.updateEntityFromDto(dto, entity);
 
-        // Encodage du nouveau mot de passe avant l'enregistrement
-        entity.setMotDePasse(
-                passwordEncoder.encode(dto.getMotDePasse())
-        );
+        if (dto.getMotDePasse() != null) {
+            entity.setMotDePasse(passwordEncoder.encode(dto.getMotDePasse()));
+        }
 
         Utilisateur updated = utilisateurRepository.save(entity);
 

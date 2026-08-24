@@ -43,6 +43,7 @@ public class EquipementEssaiServiceImpl implements EquipementEssaiService {
 
         Equipement equipement = equipementRepository.findById(requestDTO.getIdEquipement())
                 .orElseThrow(() -> new ResourceNotFoundException("Équipement introuvable."));
+        ensureEquipementActive(equipement);
 
         if (equipementEssaiRepository.existsByEssaiIdEssaiAndEquipementIdEquipement(
                 requestDTO.getIdEssai(),
@@ -83,6 +84,16 @@ public class EquipementEssaiServiceImpl implements EquipementEssaiService {
 
         Equipement equipement = equipementRepository.findById(requestDTO.getIdEquipement())
                 .orElseThrow(() -> new ResourceNotFoundException("Équipement introuvable."));
+        if (!"INACTIF".equalsIgnoreCase(requestDTO.getStatut())) {
+            ensureEquipementActive(equipement);
+        }
+
+        boolean associationChanged = !equipementEssai.getEssai().getIdEssai().equals(requestDTO.getIdEssai())
+                || !equipementEssai.getEquipement().getIdEquipement().equals(requestDTO.getIdEquipement());
+        if (associationChanged && equipementEssaiRepository.existsByEssaiIdEssaiAndEquipementIdEquipement(
+                requestDTO.getIdEssai(), requestDTO.getIdEquipement())) {
+            throw new DuplicateResourceException("Cette utilisation d'équipement existe déjà.");
+        }
 
         equipementEssaiMapper.updateEntityFromDto(requestDTO, equipementEssai);
 
@@ -151,5 +162,11 @@ public class EquipementEssaiServiceImpl implements EquipementEssaiService {
         equipementEssai.setAnnuleLe(LocalDateTime.now());
         equipementEssai.setAnnulePar(authenticatedUserService.getAuthenticatedUserId());
         equipementEssaiRepository.save(equipementEssai);
+    }
+
+    private void ensureEquipementActive(Equipement equipement) {
+        if ("INACTIF".equalsIgnoreCase(equipement.getStatut())) {
+            throw new ma.lpee.lpeebackend.exception.BadRequestException("L'équipement sélectionné est inactif.");
+        }
     }
 }

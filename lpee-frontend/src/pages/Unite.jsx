@@ -6,6 +6,12 @@ import "./Unite.css";
 
 const initialForm = { idRegion: "", codeUnite: "", nomUnite: "", typeUnite: "", ville: "", adresse: "", telephone: "", nbrOperateurSaisie: "", nbrResponsableDossier: "", nbrResponsableLaboratoire: "", nbrResponsableChantier: "" };
 const optionalNumbers = ["nbrOperateurSaisie", "nbrResponsableDossier", "nbrResponsableLaboratoire", "nbrResponsableChantier"];
+const validUnitTypes = ["Régionale", "Spécialisée"];
+const unitCodePattern = /^(?=.*\p{L})[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
+const unitNamePattern = /^(?=.*\p{L})[\p{L}\p{N} '\u2019-]+$/u;
+const cityPattern = /^(?=.*\p{L})[\p{L} '\u2019-]+$/u;
+const addressPattern = /^(?=.*\p{L})[\p{L}\p{N} '\u2019,./°#()-]+$/u;
+const phonePattern = /^(?=(?:\D*\d){8,15}\D*$)\+?[0-9 ().-]+$/;
 const initialRegionForm = { codeRegion: "", nomRegion: "" };
 const unitsPerPage = 5;
 
@@ -155,7 +161,14 @@ function Unite() {
     const nextErrors = {};
     if (!form.idRegion) nextErrors.idRegion = "La région est obligatoire.";
     if (!form.codeUnite.trim()) nextErrors.codeUnite = "Le code unité est obligatoire.";
+    else if (!unitCodePattern.test(form.codeUnite)) nextErrors.codeUnite = "Le code unité doit contenir au moins une lettre et uniquement des lettres, chiffres ou tirets.";
     if (!form.nomUnite.trim()) nextErrors.nomUnite = "Le nom de l’unité est obligatoire.";
+    else if (!unitNamePattern.test(form.nomUnite)) nextErrors.nomUnite = "Le nom de l’unité doit contenir au moins une lettre.";
+    if (!form.typeUnite) nextErrors.typeUnite = "Le type d’unité est obligatoire.";
+    else if (!validUnitTypes.includes(form.typeUnite)) nextErrors.typeUnite = "Veuillez sélectionner un type d’unité valide.";
+    if (form.ville && !cityPattern.test(form.ville)) nextErrors.ville = "La ville doit contenir un nom valide.";
+    if (form.adresse && !addressPattern.test(form.adresse)) nextErrors.adresse = "L’adresse doit contenir une adresse valide.";
+    if (form.telephone && !phonePattern.test(form.telephone)) nextErrors.telephone = "Veuillez saisir un numéro de téléphone valide.";
     optionalNumbers.forEach((field) => {
       if (form[field] !== "" && (!Number.isInteger(Number(form[field])) || Number(form[field]) < 0)) nextErrors[field] = "Saisissez un nombre entier positif ou nul.";
     });
@@ -302,14 +315,20 @@ function Unite() {
   };
   const saveRegion = async (event) => {
     event.preventDefault();
+    const normalizedRegionForm = {
+      codeRegion: regionForm.codeRegion.trim(),
+      nomRegion: regionForm.nomRegion.trim(),
+    };
     const nextErrors = {};
-    if (!regionForm.codeRegion.trim()) nextErrors.codeRegion = "Le code région est obligatoire.";
-    if (!regionForm.nomRegion.trim()) nextErrors.nomRegion = "Le nom de la région est obligatoire.";
+    if (!normalizedRegionForm.codeRegion) nextErrors.codeRegion = "Le code région est obligatoire.";
+    else if (!/^(?=.*\p{L})[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(normalizedRegionForm.codeRegion)) nextErrors.codeRegion = "Le code région doit contenir au moins une lettre et uniquement des lettres, chiffres ou tirets.";
+    if (!normalizedRegionForm.nomRegion) nextErrors.nomRegion = "Le nom de la région est obligatoire.";
+    else if (!/^(?=.*\p{L})[\p{L} '\u2019-]+$/u.test(normalizedRegionForm.nomRegion)) nextErrors.nomRegion = "Le nom de la région doit contenir des lettres et uniquement des espaces, tirets ou apostrophes.";
     if (Object.keys(nextErrors).length) { setRegionErrors(nextErrors); return; }
     if (editingRegionId) {
       const confirmation = await Swal.fire({
         title: "Confirmer la modification ?",
-        text: `Les informations de la région « ${regionForm.nomRegion} » seront mises à jour.`,
+        text: `Les informations de la région « ${normalizedRegionForm.nomRegion} » seront mises à jour.`,
         icon: "question",
         showCancelButton: true,
         confirmButtonText: "Confirmer",
@@ -326,8 +345,8 @@ function Unite() {
       setSavingRegion(true);
       const wasEditing = Boolean(editingRegionId);
       const { data: savedRegion } = wasEditing
-        ? await api.put(`/api/regions/${editingRegionId}`, regionForm)
-        : await api.post("/api/regions", regionForm);
+        ? await api.put(`/api/regions/${editingRegionId}`, normalizedRegionForm)
+        : await api.post("/api/regions", normalizedRegionForm);
       const targetPage = wasEditing ? regionPage : regionCodeSearch.trim() ? 0 : Math.floor(regionTotalElements / unitsPerPage);
       resetRegionForm();
       loadRegions();
@@ -377,12 +396,12 @@ function Unite() {
       {isFormVisible && <form className="unite-form" onSubmit={handleSubmit} noValidate>
         <div className="form-grid">
           <div className="form-field"><label htmlFor="idRegion">Région <b>*</b></label><select id="idRegion" name="idRegion" value={form.idRegion} onChange={handleChange} aria-invalid={Boolean(errors.idRegion)}><option value="">Sélectionnez une région</option>{regions.map((region) => <option key={region.idRegion} value={region.idRegion}>{region.nomRegion} ({region.codeRegion})</option>)}</select>{fieldError("idRegion")}</div>
-          <div className="form-field"><label htmlFor="typeUnite">Type d’unité</label><select id="typeUnite" name="typeUnite" value={form.typeUnite} onChange={handleChange}><option value="">Sélectionnez un type</option><option value="Régionale">Régionale</option><option value="Spécialisée">Spécialisée</option></select></div>
+          <div className="form-field"><label htmlFor="typeUnite">Type d’unité <b>*</b></label><select id="typeUnite" name="typeUnite" value={form.typeUnite} onChange={handleChange} aria-invalid={Boolean(errors.typeUnite)}><option value="">Sélectionnez un type</option><option value="Régionale">Régionale</option><option value="Spécialisée">Spécialisée</option></select>{fieldError("typeUnite")}</div>
           <div className="form-field"><label htmlFor="codeUnite">Code unité <b>*</b></label><input id="codeUnite" name="codeUnite" value={form.codeUnite} onChange={handleChange} placeholder="Ex. UNI-CAS-01" aria-invalid={Boolean(errors.codeUnite)} />{fieldError("codeUnite")}</div>
           <div className="form-field"><label htmlFor="nomUnite">Nom de l’unité <b>*</b></label><input id="nomUnite" name="nomUnite" value={form.nomUnite} onChange={handleChange} placeholder="Nom de l’unité" aria-invalid={Boolean(errors.nomUnite)} />{fieldError("nomUnite")}</div>
-          <div className="form-field"><label htmlFor="ville">Ville</label><input id="ville" name="ville" value={form.ville} onChange={handleChange} placeholder="Ville" /></div>
-          <div className="form-field"><label htmlFor="telephone">Téléphone</label><input id="telephone" name="telephone" type="tel" value={form.telephone} onChange={handleChange} placeholder="Ex. 05 XX XX XX XX" /></div>
-          <div className="form-field form-field-wide"><label htmlFor="adresse">Adresse</label><input id="adresse" name="adresse" value={form.adresse} onChange={handleChange} placeholder="Adresse complète" /></div>
+          <div className="form-field"><label htmlFor="ville">Ville</label><input id="ville" name="ville" value={form.ville} onChange={handleChange} placeholder="Ville" aria-invalid={Boolean(errors.ville)} />{fieldError("ville")}</div>
+          <div className="form-field"><label htmlFor="telephone">Téléphone</label><input id="telephone" name="telephone" type="tel" value={form.telephone} onChange={handleChange} placeholder="Ex. 05 XX XX XX XX" aria-invalid={Boolean(errors.telephone)} />{fieldError("telephone")}</div>
+          <div className="form-field form-field-wide"><label htmlFor="adresse">Adresse</label><input id="adresse" name="adresse" value={form.adresse} onChange={handleChange} placeholder="Adresse complète" aria-invalid={Boolean(errors.adresse)} />{fieldError("adresse")}</div>
         </div>
         <fieldset className="capacity-fieldset"><legend>Effectif de l’unité</legend><div className="form-grid capacity-grid">{[['nbrOperateurSaisie', 'Opérateurs de saisie'], ['nbrResponsableDossier', 'Responsables dossier'], ['nbrResponsableLaboratoire', 'Responsables laboratoire'], ['nbrResponsableChantier', 'Responsables chantier']].map(([name, label]) => <div className="form-field" key={name}><label htmlFor={name}>{label}</label><input id={name} name={name} type="number" min="0" step="1" value={form[name]} onChange={handleChange} aria-invalid={Boolean(errors[name])} />{fieldError(name)}</div>)}</div></fieldset>
         {errors.form && <p className="form-global-error" role="alert">{errors.form}</p>}{message && <p className="form-success" role="status">{message}</p>}

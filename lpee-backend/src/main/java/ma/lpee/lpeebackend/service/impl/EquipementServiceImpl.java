@@ -39,6 +39,9 @@ public class EquipementServiceImpl implements EquipementService {
 
         Equipement equipement = equipementMapper.toEntity(requestDTO);
         equipement.setMarque(marque);
+        if (!Boolean.TRUE.equals(requestDTO.getEtalonnageRequis())) {
+            equipement.setPeriodiciteEtalonnage(null);
+        }
 
         Equipement saved = equipementRepository.save(equipement);
 
@@ -63,6 +66,9 @@ public class EquipementServiceImpl implements EquipementService {
 
         equipementMapper.updateEntityFromDto(requestDTO, equipement);
         equipement.setMarque(marque);
+        if (!Boolean.TRUE.equals(requestDTO.getEtalonnageRequis())) {
+            equipement.setPeriodiciteEtalonnage(null);
+        }
 
         Equipement updated = equipementRepository.save(equipement);
 

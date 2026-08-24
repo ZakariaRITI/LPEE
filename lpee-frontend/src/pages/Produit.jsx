@@ -85,14 +85,27 @@ function Produit() {
   };
 
   const handleChange = ({ target: { name, value } }) => { setForm((current) => ({ ...current, [name]: value })); setErrors((current) => ({ ...current, [name]: undefined, form: undefined })); setMessage(""); };
-  const validate = () => { const next = {}; if (!form.idFamille) next.idFamille = "La famille de produit est obligatoire."; if (!form.codeProduit.trim()) next.codeProduit = "Le code produit est obligatoire."; if (!form.nomProduit.trim()) next.nomProduit = "Le nom du produit est obligatoire."; setErrors(next); return !Object.keys(next).length; };
+  const validate = (normalizedForm) => {
+    const next = {};
+    if (!normalizedForm.idFamille) next.idFamille = "La famille de produit est obligatoire.";
+    else if (!families.some((item) => String(item.idFamille) === String(normalizedForm.idFamille))) next.idFamille = "Veuillez sélectionner une famille de produit valide.";
+    if (!normalizedForm.codeProduit) next.codeProduit = "Le code produit est obligatoire.";
+    else if (!/^(?=.*\p{L})[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(normalizedForm.codeProduit)) next.codeProduit = "Le code produit doit contenir au moins une lettre et uniquement des lettres, chiffres ou tirets.";
+    if (!normalizedForm.nomProduit) next.nomProduit = "Le nom du produit est obligatoire.";
+    else if (!/^(?=.*\p{L})[\p{L}\p{N} '\u2019-]+$/u.test(normalizedForm.nomProduit)) next.nomProduit = "Le nom du produit doit contenir au moins une lettre et uniquement des lettres, chiffres, espaces, tirets ou apostrophes.";
+    setErrors(next);
+    return !Object.keys(next).length;
+  };
   const handleSubmit = async (event) => {
-    event.preventDefault(); setMessage(""); if (!validate()) return;
+    event.preventDefault();
+    setMessage("");
+    const normalizedForm = { ...form, codeProduit: form.codeProduit.trim(), nomProduit: form.nomProduit.trim().replace(/\s+/g, " ") };
+    if (!validate(normalizedForm)) return;
     if (editingId) {
-      const confirmation = await Swal.fire({ title: "Confirmer la modification ?", text: `Les informations du produit « ${form.nomProduit} » seront mises à jour.`, icon: "question", showCancelButton: true, confirmButtonText: "Confirmer", cancelButtonText: "Annuler", confirmButtonColor: "#0877b6", cancelButtonColor: "#6e8195", focusCancel: true, returnFocus: false, reverseButtons: true });
+      const confirmation = await Swal.fire({ title: "Confirmer la modification ?", text: `Les informations du produit « ${normalizedForm.nomProduit} » seront mises à jour.`, icon: "question", showCancelButton: true, confirmButtonText: "Confirmer", cancelButtonText: "Annuler", confirmButtonColor: "#0877b6", cancelButtonColor: "#6e8195", focusCancel: true, returnFocus: false, reverseButtons: true });
       if (!confirmation.isConfirmed) return;
     }
-    try { setSaving(true); const payload = { ...form, idFamille: Number(form.idFamille) }; const wasEditing = Boolean(editingId); const { data: savedProduct } = wasEditing ? await api.put(`/api/produits/${editingId}`, payload) : await api.post("/api/produits", payload); setForm(initialForm); setEditingId(null); showProductSuccess(savedProduct?.idProduit ?? editingId, wasEditing ? "Le produit a été modifié avec succès." : "Le produit a été enregistré avec succès."); if (isListVisible) loadProducts(); } catch (requestError) { const response = requestError.response?.data; setErrors(response?.messages || { form: response?.message || "L’enregistrement a échoué. Veuillez réessayer." }); } finally { setSaving(false); }
+    try { setSaving(true); const payload = { ...normalizedForm, idFamille: Number(normalizedForm.idFamille) }; const wasEditing = Boolean(editingId); const { data: savedProduct } = wasEditing ? await api.put(`/api/produits/${editingId}`, payload) : await api.post("/api/produits", payload); setForm(initialForm); setEditingId(null); showProductSuccess(savedProduct?.idProduit ?? editingId, wasEditing ? "Le produit a été modifié avec succès." : "Le produit a été enregistré avec succès."); if (isListVisible) loadProducts(); } catch (requestError) { const response = requestError.response?.data; setErrors(response?.messages || { form: response?.message || "L’enregistrement a échoué. Veuillez réessayer." }); } finally { setSaving(false); }
   };
   const resetForm = () => { setForm(initialForm); setEditingId(null); setErrors({}); setMessage(""); };
   const toggleList = () => { const next = !isListVisible; setListVisible(next); if (next) { shouldScrollToListRef.current = true; setListExpanded(true); loadProducts(); } };
@@ -104,12 +117,19 @@ function Produit() {
   const resetFamilyForm = () => { setFamilyForm(initialFamilyForm); setEditingFamilyId(null); setFamilyErrors({}); setFamilyFormVisible(false); };
   const handleFamilyChange = ({ target: { name, value } }) => { setFamilyForm((current) => ({ ...current, [name]: value })); setFamilyErrors((current) => ({ ...current, [name]: undefined, form: undefined })); };
   const saveFamily = async (event) => {
-    event.preventDefault(); const next = {}; if (!familyForm.codeFamille.trim()) next.codeFamille = "Le code famille est obligatoire."; if (!familyForm.nomFamille.trim()) next.nomFamille = "Le nom de la famille est obligatoire."; if (Object.keys(next).length) { setFamilyErrors(next); return; }
+    event.preventDefault();
+    const normalizedFamilyForm = { codeFamille: familyForm.codeFamille.trim(), nomFamille: familyForm.nomFamille.trim().replace(/\s+/g, " ") };
+    const next = {};
+    if (!normalizedFamilyForm.codeFamille) next.codeFamille = "Le code famille est obligatoire.";
+    else if (!/^(?=.*\p{L})[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(normalizedFamilyForm.codeFamille)) next.codeFamille = "Le code famille doit contenir au moins une lettre et uniquement des lettres, chiffres ou tirets.";
+    if (!normalizedFamilyForm.nomFamille) next.nomFamille = "Le nom de la famille est obligatoire.";
+    else if (!/^(?=.*\p{L})[\p{L} '\u2019-]+$/u.test(normalizedFamilyForm.nomFamille)) next.nomFamille = "Le nom de la famille doit contenir des lettres et uniquement des espaces, tirets ou apostrophes.";
+    if (Object.keys(next).length) { setFamilyErrors(next); return; }
     if (editingFamilyId) {
-      const confirmation = await Swal.fire({ title: "Confirmer la modification ?", text: `Les informations de la famille « ${familyForm.nomFamille} » seront mises à jour.`, icon: "question", showCancelButton: true, confirmButtonText: "Confirmer", cancelButtonText: "Annuler", confirmButtonColor: "#0877b6", cancelButtonColor: "#6e8195", focusCancel: true, returnFocus: false, reverseButtons: true });
+      const confirmation = await Swal.fire({ title: "Confirmer la modification ?", text: `Les informations de la famille « ${normalizedFamilyForm.nomFamille} » seront mises à jour.`, icon: "question", showCancelButton: true, confirmButtonText: "Confirmer", cancelButtonText: "Annuler", confirmButtonColor: "#0877b6", cancelButtonColor: "#6e8195", focusCancel: true, returnFocus: false, reverseButtons: true });
       if (!confirmation.isConfirmed) return;
     }
-    try { setSavingFamily(true); const wasEditing = Boolean(editingFamilyId); const { data: savedFamily } = wasEditing ? await api.put(`/api/familles-produits/${editingFamilyId}`, familyForm) : await api.post("/api/familles-produits", familyForm); resetFamilyForm(); showFamilySuccess(savedFamily?.idFamille ?? editingFamilyId, wasEditing ? "La famille de produit a été modifiée avec succès." : "La famille de produit a été enregistrée avec succès."); loadFamilies(); } catch (error) { const response = error.response?.data; setFamilyErrors(response?.messages || { form: response?.message || "L’enregistrement de la famille a échoué." }); } finally { setSavingFamily(false); }
+    try { setSavingFamily(true); const wasEditing = Boolean(editingFamilyId); const { data: savedFamily } = wasEditing ? await api.put(`/api/familles-produits/${editingFamilyId}`, normalizedFamilyForm) : await api.post("/api/familles-produits", normalizedFamilyForm); resetFamilyForm(); showFamilySuccess(savedFamily?.idFamille ?? editingFamilyId, wasEditing ? "La famille de produit a été modifiée avec succès." : "La famille de produit a été enregistrée avec succès."); loadFamilies(); } catch (error) { const response = error.response?.data; setFamilyErrors(response?.messages || { form: response?.message || "L’enregistrement de la famille a échoué." }); } finally { setSavingFamily(false); }
   };
   const changeFamilyPage = (page) => { if (page < 0 || page >= familyTotalPages || page === familyPage) return; shouldScrollToFamilyTableRef.current = true; setFamilyPage(page); };
   const handleFamilySearch = ({ target: { value } }) => { shouldScrollToFamilyTableRef.current = true; setFamilySearch(value); setFamilyPage(0); };

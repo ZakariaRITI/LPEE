@@ -43,6 +43,7 @@ public class ConformiteNormeServiceImpl implements ConformiteNormeService {
 
         Norme norme = normeRepository.findById(requestDTO.getIdNorme())
                 .orElseThrow(() -> new ResourceNotFoundException("Norme introuvable."));
+        ensureNormeActive(norme);
 
         if (conformiteNormeRepository.existsByEssaiIdEssaiAndNormeIdNorme(
                 requestDTO.getIdEssai(),
@@ -83,6 +84,16 @@ public class ConformiteNormeServiceImpl implements ConformiteNormeService {
 
         Norme norme = normeRepository.findById(requestDTO.getIdNorme())
                 .orElseThrow(() -> new ResourceNotFoundException("Norme introuvable."));
+        if (!"INACTIF".equalsIgnoreCase(requestDTO.getStatut())) {
+            ensureNormeActive(norme);
+        }
+
+        boolean associationChanged = !conformiteNorme.getEssai().getIdEssai().equals(requestDTO.getIdEssai())
+                || !conformiteNorme.getNorme().getIdNorme().equals(requestDTO.getIdNorme());
+        if (associationChanged && conformiteNormeRepository.existsByEssaiIdEssaiAndNormeIdNorme(
+                requestDTO.getIdEssai(), requestDTO.getIdNorme())) {
+            throw new DuplicateResourceException("Cette conformité existe déjà.");
+        }
 
         conformiteNormeMapper.updateEntityFromDto(requestDTO, conformiteNorme);
 
@@ -151,5 +162,11 @@ public class ConformiteNormeServiceImpl implements ConformiteNormeService {
         conformiteNorme.setAnnuleLe(LocalDateTime.now());
         conformiteNorme.setAnnulePar(authenticatedUserService.getAuthenticatedUserId());
         conformiteNormeRepository.save(conformiteNorme);
+    }
+
+    private void ensureNormeActive(Norme norme) {
+        if ("INACTIF".equalsIgnoreCase(norme.getStatut())) {
+            throw new ma.lpee.lpeebackend.exception.BadRequestException("La norme sélectionnée est inactive.");
+        }
     }
 }

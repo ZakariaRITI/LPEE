@@ -96,6 +96,13 @@ public class EssaiParametreServiceImpl implements EssaiParametreService {
         Parametre parametre = parametreRepository.findById(requestDTO.getIdParametre())
                 .orElseThrow(() -> new ResourceNotFoundException("Paramètre introuvable."));
 
+        essaiParametreRepository.findByEssaiIdEssaiAndParametreIdParametre(
+                        requestDTO.getIdEssai(), requestDTO.getIdParametre())
+                .filter(existing -> !existing.getIdMesure().equals(id))
+                .ifPresent(existing -> {
+                    throw new DuplicateResourceException("Cette association essai-paramètre existe déjà.");
+                });
+
         essaiParametreMapper.updateEntityFromDto(requestDTO, essaiParametre);
 
         essaiParametre.setEssai(essai);
