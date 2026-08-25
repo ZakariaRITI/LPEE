@@ -62,7 +62,6 @@
   height: clamp(120px, 12vw, 170px);
   object-fit: contain;
   object-position: left center;
-  filter: brightness(0) invert(1) drop-shadow(0 8px 20px rgba(0, 20, 38, .2));
 }
 
 .lpee-worksite {
