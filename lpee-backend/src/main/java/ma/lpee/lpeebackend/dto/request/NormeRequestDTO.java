@@ -19,7 +19,7 @@ public class NormeRequestDTO {
 
     @NotBlank(message = "Le code norme est obligatoire")
     @Pattern(
-            regexp = "^(?:\\s*|[\\p{L}\\p{N}]+(?:[-._/:][\\p{L}\\p{N}]+)*)$",
+            regexp = "^(?:|(?=.*[\\p{L}\\p{N}])[\\p{L}\\p{N} ./-]+)$",
             message = "Le code norme doit contenir des lettres ou des chiffres et respecter un format de code valide"
     )
     private String codeNorme;

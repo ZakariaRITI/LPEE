@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Boxes, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye, FolderTree, Pencil, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
+import { Boxes, ChevronDown, ChevronUp, Eye, FolderTree, Pencil, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
+import Pagination from "../Pagination";
 import Swal from "sweetalert2";
 import api from "../services/api";
 import "./Unite.css";
@@ -7,11 +8,6 @@ import "./Unite.css";
 const initialForm = { idFamille: "", codeProduit: "", nomProduit: "" };
 const initialFamilyForm = { codeFamille: "", nomFamille: "" };
 const itemsPerPage = 5;
-
-function Pagination({ page, totalPages, loading = false, label, onChange }) {
-  if (totalPages <= 1) return null;
-  return <nav className="unit-pagination" aria-label={label}><button type="button" onClick={() => onChange(page - 1)} disabled={page === 0 || loading} aria-label="Page précédente"><ChevronLeft size={17} />Précédent</button><div>{Array.from({ length: totalPages }, (_, index) => <button type="button" key={index} className={index === page ? "active" : undefined} onClick={() => onChange(index)} disabled={loading} aria-label={`Page ${index + 1}`} aria-current={index === page ? "page" : undefined}>{index + 1}</button>)}</div><button type="button" onClick={() => onChange(page + 1)} disabled={page >= totalPages - 1 || loading}>Suivant<ChevronRight size={17} /></button></nav>;
-}
 
 function Produit() {
   const formRef = useRef(null);

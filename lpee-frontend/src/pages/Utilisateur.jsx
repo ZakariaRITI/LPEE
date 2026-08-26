@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye, Info, KeyRound, Pencil, RotateCcw, Save, Search, Trash2, Users, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Eye, Info, KeyRound, Pencil, RotateCcw, Save, Search, Trash2, Users, X } from "lucide-react";
+import Pagination from "../Pagination";
 import Swal from "sweetalert2";
 import api from "../services/api";
 import "./Unite.css";
@@ -21,11 +22,6 @@ const isValidEmail = (value) => {
   const validDomain = /^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/;
   return validLocalPart.test(localPart) && validDomain.test(domain);
 };
-
-function Pagination({ page, totalPages, onChange }) {
-  if (totalPages <= 1) return null;
-  return <nav className="unit-pagination" aria-label="Pagination des utilisateurs"><button type="button" disabled={page === 0} onClick={() => onChange(page - 1)}><ChevronLeft size={17} />Précédent</button><div>{Array.from({ length: totalPages }, (_, index) => <button type="button" key={index} className={page === index ? "active" : undefined} onClick={() => onChange(index)} aria-current={page === index ? "page" : undefined}>{index + 1}</button>)}</div><button type="button" disabled={page >= totalPages - 1} onClick={() => onChange(page + 1)}>Suivant<ChevronRight size={17} /></button></nav>;
-}
 
 export default function Utilisateur() {
   const formRef = useRef(null); const listRef = useRef(null); const tableRef = useRef(null); const shouldScrollToListRef = useRef(false); const shouldScrollToTableRef = useRef(false); const successTimeoutRef = useRef(null);
@@ -62,7 +58,7 @@ export default function Utilisateur() {
       <div className={fieldClass("matricule")} data-validation-error={Boolean(errors.matricule)}><label htmlFor="user-matricule">Matricule <b>*</b></label><input id="user-matricule" name="matricule" value={form.matricule} onChange={(event) => setField("matricule", event.target.value)} aria-invalid={Boolean(errors.matricule)} />{errors.matricule && <span className="field-error">{errors.matricule}</span>}</div>
       <div className={fieldClass("email")} data-validation-error={Boolean(errors.email)}><label htmlFor="user-email">Email <b>*</b></label><input id="user-email" name="email" type="email" autoComplete={editing ? "email" : "off"} value={form.email} onChange={(event) => setEmail(event.target.value)} aria-invalid={Boolean(errors.email)} />{errors.email && <span className="field-error">{errors.email}</span>}</div>
       <div className={fieldClass("idRole")} data-validation-error={Boolean(errors.idRole)}><label htmlFor="user-role">Rôle <b>*</b></label><select id="user-role" value={form.idRole} onChange={(event) => setField("idRole", event.target.value)} aria-invalid={Boolean(errors.idRole)}><option value="">Sélectionnez</option>{roles.map((role) => <option key={role.idRole} value={role.idRole}>{role.nomRole}</option>)}</select>{errors.idRole && <span className="field-error">{errors.idRole}</span>}</div>
-      <div className={fieldClass("idUnite")} data-validation-error={Boolean(errors.idUnite)}><label htmlFor="user-unit">Unité <b>*</b></label><select id="user-unit" value={form.idUnite} onChange={(event) => setField("idUnite", event.target.value)} aria-invalid={Boolean(errors.idUnite)}><option value="">Sélectionnez</option>{units.map((unit) => <option key={unit.idUnite} value={unit.idUnite}>{unit.nomUnite}</option>)}</select>{errors.idUnite && <span className="field-error">{errors.idUnite}</span>}</div>
+      <div className={fieldClass("idUnite")} data-validation-error={Boolean(errors.idUnite)}><label htmlFor="user-unit">Unité <b>*</b></label><select id="user-unit" value={form.idUnite} onChange={(event) => setField("idUnite", event.target.value)} aria-invalid={Boolean(errors.idUnite)}><option value="">Sélectionnez</option>{units.map((unit) => <option key={unit.idUnite} value={unit.idUnite}>{unit.codeUnite} - {unit.nomUnite}</option>)}</select>{errors.idUnite && <span className="field-error">{errors.idUnite}</span>}</div>
       <div className={fieldClass("motDePasse", true)} data-validation-error={Boolean(errors.motDePasse)}><label htmlFor="user-password">Mot de passe {!editing && <b>*</b>}</label><input id="user-password" name="motDePasse" type="password" autoComplete="new-password" value={form.motDePasse} onChange={(event) => setPassword("motDePasse", event.target.value)} aria-invalid={Boolean(errors.motDePasse)} />{errors.motDePasse && <span className="field-error">{errors.motDePasse}</span>}</div>
       <div className={fieldClass("confirmerMotDePasse", true)} data-validation-error={Boolean(errors.confirmerMotDePasse)}><label htmlFor="user-password-confirmation">Confirmer le mot de passe {!editing && <b>*</b>}</label><input id="user-password-confirmation" name="confirmerMotDePasse" type="password" autoComplete="new-password" value={form.confirmerMotDePasse} onChange={(event) => setPassword("confirmerMotDePasse", event.target.value)} aria-invalid={Boolean(errors.confirmerMotDePasse)} />{errors.confirmerMotDePasse && <span className="field-error">{errors.confirmerMotDePasse}</span>}</div>
     </div>{errors.form && <p className="form-global-error" role="alert">{errors.form}</p>}<div className="form-actions"><button type="button" className="reset-button" onClick={resetForm}><RotateCcw size={18} />Réinitialiser</button><button type="submit" formNoValidate className="save-button" disabled={isSaving}><Save size={18} />{isSaving ? "Enregistrement…" : editing ? "Modifier" : "Enregistrer"}</button></div></form>}</article>

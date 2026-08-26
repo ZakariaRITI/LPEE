@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Building2, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye, MapPinned, Pencil, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
+import { Building2, ChevronDown, ChevronUp, Eye, MapPinned, Pencil, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
+import Pagination from "../Pagination";
 import Swal from "sweetalert2";
 import api from "../services/api";
 import "./Unite.css";
@@ -8,7 +9,7 @@ const initialForm = { idRegion: "", codeUnite: "", nomUnite: "", typeUnite: "", 
 const optionalNumbers = ["nbrOperateurSaisie", "nbrResponsableDossier", "nbrResponsableLaboratoire", "nbrResponsableChantier"];
 const validUnitTypes = ["Régionale", "Spécialisée"];
 const unitCodePattern = /^(?=.*\p{L})[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
-const unitNamePattern = /^(?=.*\p{L})[\p{L}\p{N} '\u2019-]+$/u;
+const unitNamePattern = /^(?=.*\p{L})[\p{L}\p{N} '\u2019/-]+$/u;
 const cityPattern = /^(?=.*\p{L})[\p{L} '\u2019-]+$/u;
 const addressPattern = /^(?=.*\p{L})[\p{L}\p{N} '\u2019,./°#()-]+$/u;
 const phonePattern = /^(?=(?:\D*\d){8,15}\D*$)\+?[0-9 ().-]+$/;
@@ -413,7 +414,7 @@ function Unite() {
       {isListExpanded && <>
         <div className="unit-list-search"><label htmlFor="unit-code-search">Rechercher par Code Unité</label><div><Search size={18} aria-hidden="true" /><input id="unit-code-search" type="search" value={unitCodeSearch} onChange={handleUnitSearch} placeholder="Saisissez un code unité" /></div></div>
         <div className="units-table-wrap" ref={unitTableRef}><table><thead><tr><th>Code</th><th>Unité</th><th>Type</th><th>Ville</th><th>Téléphone</th><th>Actions</th></tr></thead><tbody>{isLoadingUnits ? <tr><td colSpan="6" className="table-state">Chargement des unités…</td></tr> : units.length ? units.map((unit) => <tr key={unit.idUnite} className={unit.idUnite === highlightedUnitId ? "unit-row-highlighted" : undefined}><td>{unit.codeUnite}</td><td><strong>{unit.nomUnite}</strong></td><td>{unit.typeUnite || "—"}</td><td>{unit.ville || "—"}</td><td>{unit.telephone || "—"}</td><td><div className="table-actions"><button className="edit-action" onClick={() => editUnit(unit)}><Pencil size={16} />Modifier</button><button className="delete-action" onClick={() => deleteUnit(unit)}><Trash2 size={16} />Supprimer</button></div></td></tr>) : <tr><td colSpan="6" className="table-state">Aucune unité disponible.</td></tr>}</tbody></table></div>
-        {unitTotalPages > 1 && <nav className="unit-pagination" aria-label="Pagination des unités"><button type="button" onClick={() => changeUnitPage(unitPage - 1)} disabled={unitPage === 0 || isLoadingUnits} aria-label="Page précédente"><ChevronLeft size={17} />Précédent</button><div>{Array.from({ length: unitTotalPages }, (_, page) => <button type="button" key={page} className={page === unitPage ? "active" : undefined} onClick={() => changeUnitPage(page)} disabled={isLoadingUnits} aria-label={`Page ${page + 1}`} aria-current={page === unitPage ? "page" : undefined}>{page + 1}</button>)}</div><button type="button" onClick={() => changeUnitPage(unitPage + 1)} disabled={unitPage >= unitTotalPages - 1 || isLoadingUnits}>Suivant<ChevronRight size={17} /></button></nav>}
+        <Pagination page={unitPage} totalPages={unitTotalPages} loading={isLoadingUnits} label="Pagination des unités" onChange={changeUnitPage} />
       </>}
     </article>}
     </> : <>
@@ -425,7 +426,7 @@ function Unite() {
         {isRegionListExpanded && <>
           <div className="unit-list-search"><label htmlFor="region-code-search">Rechercher par Code Région</label><div><Search size={18} aria-hidden="true" /><input id="region-code-search" type="search" value={regionCodeSearch} onChange={handleRegionSearch} placeholder="Saisissez un code région" /></div></div>
           <div className="units-table-wrap" ref={regionTableRef}><table><thead><tr><th>Code</th><th>Région</th><th>Actions</th></tr></thead><tbody>{isLoadingRegions ? <tr><td colSpan="3" className="table-state">Chargement des régions…</td></tr> : regionRows.length ? regionRows.map((region) => <tr key={region.idRegion} className={region.idRegion === highlightedRegionId ? "unit-row-highlighted" : undefined}><td>{region.codeRegion}</td><td><strong>{region.nomRegion}</strong></td><td><div className="table-actions"><button className="edit-action" onClick={() => editRegion(region)}><Pencil size={16} />Modifier</button><button className="delete-action" onClick={() => deleteRegion(region)}><Trash2 size={16} />Supprimer</button></div></td></tr>) : <tr><td colSpan="3" className="table-state">Aucune région disponible.</td></tr>}</tbody></table></div>
-          {regionTotalPages > 1 && <nav className="unit-pagination" aria-label="Pagination des régions"><button type="button" onClick={() => changeRegionPage(regionPage - 1)} disabled={regionPage === 0 || isLoadingRegions} aria-label="Page précédente"><ChevronLeft size={17} />Précédent</button><div>{Array.from({ length: regionTotalPages }, (_, page) => <button type="button" key={page} className={page === regionPage ? "active" : undefined} onClick={() => changeRegionPage(page)} disabled={isLoadingRegions} aria-label={`Page ${page + 1}`} aria-current={page === regionPage ? "page" : undefined}>{page + 1}</button>)}</div><button type="button" onClick={() => changeRegionPage(regionPage + 1)} disabled={regionPage >= regionTotalPages - 1 || isLoadingRegions}>Suivant<ChevronRight size={17} /></button></nav>}
+          <Pagination page={regionPage} totalPages={regionTotalPages} loading={isLoadingRegions} label="Pagination des régions" onChange={changeRegionPage} />
         </>}
       </article>
     </>}

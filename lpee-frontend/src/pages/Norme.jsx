@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Award, Building, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye, Pencil, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
+import { Award, Building, ChevronDown, ChevronUp, Eye, Pencil, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
+import Pagination from "../Pagination";
 import Swal from "sweetalert2";
 import api from "../services/api";
 import "./Unite.css";
@@ -16,11 +17,6 @@ function OrganismeImage({ src, alt }) {
   const [hasError, setHasError] = useState(false);
   if (!src || hasError) return <span className="organisme-image-fallback" title="Image indisponible"><Building size={19} /></span>;
   return <img className="organisme-image" src={resolveImageSource(src)} alt={alt} onError={() => setHasError(true)} />;
-}
-
-function Pagination({ page, totalPages, loading = false, label, onChange }) {
-  if (totalPages <= 1) return null;
-  return <nav className="unit-pagination" aria-label={label}><button type="button" onClick={() => onChange(page - 1)} disabled={page === 0 || loading} aria-label="Page précédente"><ChevronLeft size={17} />Précédent</button><div>{Array.from({ length: totalPages }, (_, index) => <button type="button" key={index} className={index === page ? "active" : undefined} onClick={() => onChange(index)} disabled={loading} aria-label={`Page ${index + 1}`} aria-current={index === page ? "page" : undefined}>{index + 1}</button>)}</div><button type="button" onClick={() => onChange(page + 1)} disabled={page >= totalPages - 1 || loading}>Suivant<ChevronRight size={17} /></button></nav>;
 }
 
 function OrganismeSearchSelect({ value, options, onChange, invalid }) {
@@ -72,7 +68,7 @@ function Norme() {
     if (!normalizedForm.numeroNorme) next.numeroNorme = "Le numéro de norme est obligatoire.";
     else if (!/^(?=.*[\p{L}\p{N}])[\p{L}\p{N} ._:/-]+$/u.test(normalizedForm.numeroNorme)) next.numeroNorme = "Le numéro de norme doit contenir des lettres ou des chiffres et uniquement des caractères valides.";
     if (!normalizedForm.codeNorme) next.codeNorme = "Le code norme est obligatoire.";
-    else if (!/^[\p{L}\p{N}]+(?:[-._/:][\p{L}\p{N}]+)*$/u.test(normalizedForm.codeNorme)) next.codeNorme = "Le code norme doit contenir des lettres ou des chiffres et respecter un format de code valide.";
+    else if (!/^(?=.*[\p{L}\p{N}])[\p{L}\p{N} ./-]+$/u.test(normalizedForm.codeNorme)) next.codeNorme = "Le code norme doit contenir des lettres ou des chiffres et respecter un format de code valide.";
     if (!normalizedForm.nomNorme) next.nomNorme = "Le nom de la norme est obligatoire.";
     else if (!/^(?=.*\p{L})[\p{L}\p{N} '&\u2019.,+()/:-]+$/u.test(normalizedForm.nomNorme)) next.nomNorme = "Le nom de la norme doit contenir au moins une lettre et uniquement des caractères valides.";
     if (normalizedForm.annee !== "" && (!Number.isInteger(Number(normalizedForm.annee)) || Number(normalizedForm.annee) < 0)) next.annee = "Saisissez une année valide.";

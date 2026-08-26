@@ -20,7 +20,7 @@ public class UniteRequestDTO {
 
     @NotBlank(message = "Le nom de l'unité est obligatoire")
     @Pattern(
-            regexp = "^(?:\\s*|(?=.*\\p{L})[\\p{L}\\p{N} '\u2019-]+)$",
+            regexp = "^(?:\\s*|(?=.*\\p{L})[\\p{L}\\p{N} '\u2019/-]+)$",
             message = "Le nom de l'unité doit contenir au moins une lettre"
     )
     private String nomUnite;

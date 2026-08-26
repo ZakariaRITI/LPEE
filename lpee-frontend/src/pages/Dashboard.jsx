@@ -35,7 +35,7 @@ function groupBy(items, getLabel) {
   }, {});
 }
 
-function BarListChart({ data, ariaLabel, emptyMessage }) {
+function BarListChart({ data, ariaLabel, emptyMessage, truncateLabels = false }) {
   const entries = Object.entries(data);
   const max = Math.max(...entries.map(([, value]) => value), 1);
 
@@ -43,8 +43,8 @@ function BarListChart({ data, ariaLabel, emptyMessage }) {
 
   return <div className="bar-chart" aria-label={ariaLabel}>
     {entries.map(([label, value]) => <div className="bar-row" key={label}>
-      <span title={label}>{label}</span>
-      <div className="bar-track"><div className="bar-fill" style={{ width: `${(value / max) * 100}%` }} /></div>
+      <span title={label} aria-label={truncateLabels ? label : undefined}>{truncateLabels && label.length > 20 ? `${label.slice(0, 20).trimEnd()}...` : label}</span>
+      <div className="bar-track" title={truncateLabels ? label : undefined}><div className="bar-fill" style={{ width: `${(value / max) * 100}%` }} /></div>
       <strong>{value}</strong>
     </div>)}
   </div>;
@@ -52,13 +52,13 @@ function BarListChart({ data, ariaLabel, emptyMessage }) {
 
 const productChartColors = ["#0877b6", "#f2b632", "#20a47b", "#7658c9", "#e46f61", "#36a4c7", "#d78b2d", "#4f78c4"];
 
-function ProductDonutChart({ data, itemLabel = "produits", ariaLabel = "Répartition des produits par unité", emptyMessage = "Aucun produit associé à une unité." }) {
+function ProductDonutChart({ data, expandLegend = false, itemLabel = "produits", ariaLabel = "Répartition des produits par unité", emptyMessage = "Aucun produit associé à une unité." }) {
   const entries = Object.entries(data).filter(([, value]) => value > 0);
   const total = entries.reduce((sum, [, value]) => sum + value, 0);
   if (!total) return <p className="chart-empty">{emptyMessage}</p>;
 
   let offset = 0;
-  return <div className="product-donut-chart">
+  return <div className={`product-donut-chart${expandLegend ? " product-donut-chart-expanded" : ""}`}>
     <svg viewBox="0 0 42 42" role="img" aria-label={ariaLabel}>
       <circle className="donut-base" cx="21" cy="21" r="15.9155" />
       {entries.map(([label, value], index) => {
@@ -150,7 +150,7 @@ function Dashboard({ onLogout }) {
   }, [data]);
   const essaisParUnite = useMemo(() => groupBy(data.realisations, (realisation) => {
     const unite = data.unites.find((item) => item.idUnite === realisation.idUnite);
-    return unite?.nomUnite || unite?.codeUnite || `Unité #${realisation.idUnite}`;
+    return unite?.codeUnite || `Unité #${realisation.idUnite}`;
   }), [data.realisations, data.unites]);
   const produitsParUnite = useMemo(() => {
     const essaisById = new Map(data.essais.map((essai) => [essai.idEssai, essai]));
@@ -161,7 +161,7 @@ function Dashboard({ onLogout }) {
       const idProduit = essaisById.get(realisation.idEssai)?.idProduit;
       if (!idProduit) return;
       const unite = unitesById.get(realisation.idUnite);
-      const label = unite?.nomUnite || unite?.codeUnite || `Unité #${realisation.idUnite}`;
+      const label = unite?.codeUnite || `Unité #${realisation.idUnite}`;
       if (!productsByUnit.has(label)) productsByUnit.set(label, new Set());
       productsByUnit.get(label).add(idProduit);
     });
@@ -231,8 +231,8 @@ function Dashboard({ onLogout }) {
         <article className="kpi-card"><span className="kpi-icon purple">{isAdmin ? <Building2 /> : <BookOpen />}</span><div><p>{isAdmin ? "Unité spécialisée" : "Familles de produits"}</p><strong>{isLoading ? "—" : isAdmin ? stats.specialisees : unitStats?.nombreFamilles}</strong></div></article>
       </section>
       <section className="charts-grid">
-        <article className="chart-card"><div className="chart-heading"><div><h2>{isAdmin ? "Répartition des essais par unité" : "Répartition des essais par produit"}</h2><p>{isAdmin ? "Essais regroupés par unité." : `Essais du référentiel associés à ${unitStats?.nomUnite || "votre unité"}.`}</p></div>{isAdmin ? <Building2 size={21} /> : <Boxes size={21} />}</div>{isLoading ? <p className="chart-empty">Chargement des données…</p> : <BarListChart data={isAdmin ? essaisParUnite : unitStats?.essaisParProduit || {}} ariaLabel={isAdmin ? "Nombre d’essais par unité" : "Nombre d’essais par produit dans l’unité"} emptyMessage="Aucun essai disponible." />}</article>
-        <article className="chart-card"><div className="chart-heading"><div><h2>{isAdmin ? "Répartition des produits par unité" : "Utilisation des équipements"}</h2><p>{isAdmin ? "Produits distincts associés aux essais de chaque unité." : "Équipements associés aux essais de l’unité."}</p></div>{isAdmin ? <Boxes size={21} /> : <Wrench size={21} />}</div>{isLoading ? <p className="chart-empty">Chargement des données…</p> : <ProductDonutChart data={isAdmin ? produitsParUnite : unitStats?.utilisationsParEquipement || {}} itemLabel={isAdmin ? "produits" : "utilisations"} ariaLabel={isAdmin ? "Répartition des produits par unité" : "Utilisation des équipements de l’unité"} emptyMessage={isAdmin ? "Aucun produit associé à une unité." : "Aucun équipement associé aux essais de l’unité."} />}</article>
+        <article className="chart-card"><div className="chart-heading"><div><h2>{isAdmin ? "Répartition des essais par unité" : "Répartition des essais par produit"}</h2><p>{isAdmin ? "Essais regroupés par unité." : `Essais du référentiel associés à ${unitStats?.nomUnite || "votre unité"}.`}</p></div>{isAdmin ? <Building2 size={21} /> : <Boxes size={21} />}</div>{isLoading ? <p className="chart-empty">Chargement des données…</p> : <BarListChart data={isAdmin ? essaisParUnite : unitStats?.essaisParProduit || {}} truncateLabels={!isAdmin} ariaLabel={isAdmin ? "Nombre d’essais par unité" : "Nombre d’essais par produit dans l’unité"} emptyMessage="Aucun essai disponible." />}</article>
+        <article className="chart-card"><div className="chart-heading"><div><h2>{isAdmin ? "Répartition des produits par unité" : "Utilisation des équipements"}</h2><p>{isAdmin ? "Produits distincts associés aux essais de chaque unité." : "Équipements associés aux essais de l’unité."}</p></div>{isAdmin ? <Boxes size={21} /> : <Wrench size={21} />}</div>{isLoading ? <p className="chart-empty">Chargement des données…</p> : <ProductDonutChart data={isAdmin ? produitsParUnite : unitStats?.utilisationsParEquipement || {}} expandLegend itemLabel={isAdmin ? "produits" : "utilisations"} ariaLabel={isAdmin ? "Répartition des produits par unité" : "Utilisation des équipements de l’unité"} emptyMessage={isAdmin ? "Aucun produit associé à une unité." : "Aucun équipement associé aux essais de l’unité."} />}</article>
       </section>
       </>}
     </main>

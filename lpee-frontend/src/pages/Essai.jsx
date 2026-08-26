@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Beaker, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye, Pencil, Plus, RotateCcw, Save, Search, Settings2, Trash2, X } from "lucide-react";
+import { Beaker, ChevronDown, ChevronUp, Eye, Pencil, Plus, RotateCcw, Save, Search, Settings2, Trash2, X } from "lucide-react";
+import Pagination from "../Pagination";
 import Swal from "sweetalert2";
 import api from "../services/api";
 import "./Unite.css";
@@ -16,8 +17,6 @@ function SearchSelect({ id, value, options, placeholder, onChange, multiple = fa
   const choose = (option) => { if (multiple) onChange(value.includes(option.value) ? value.filter((item) => item !== option.value) : [...value, option.value]); else { onChange(option.value); setOpen(false); setQuery(""); } };
   return <div className={`search-select ${open ? "open" : ""}`} ref={root}><button id={id} type="button" className="search-select-trigger" aria-expanded={open} aria-invalid={invalid} onClick={() => setOpen((item) => !item)}><span>{multiple ? (selected.length ? `${selected.length} élément(s) sélectionné(s)` : placeholder) : selected?.label || placeholder}</span><ChevronDown size={17} /></button>{open && <div className="search-select-menu"><div className="search-select-search"><Search size={16} /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher…" /></div><div className="search-select-options" role="listbox" aria-multiselectable={multiple}>{filtered.length ? filtered.map((option) => { const checked = multiple ? value.includes(option.value) : value === option.value; return <button type="button" role="option" aria-selected={checked} key={option.value} onClick={() => choose(option)}>{multiple && <input type="checkbox" tabIndex="-1" checked={checked} readOnly aria-hidden="true" />}<span>{option.label}</span>{!multiple && checked && <span className="single-select-check">✓</span>}</button>; }) : <p>Aucun résultat</p>}</div></div>}{multiple && selected.length > 0 && <div className="selection-chips">{selected.map((option) => <span key={option.value}>{option.label}<button type="button" onClick={() => choose(option)} aria-label={`Retirer ${option.label}`}><X size={13} /></button></span>)}</div>}</div>;
 }
-
-function Pagination({ page, pages, onChange }) { if (pages <= 1) return null; return <nav className="unit-pagination"><button type="button" disabled={!page} onClick={() => onChange(page - 1)}><ChevronLeft size={17} />Précédent</button><div>{Array.from({ length: pages }, (_, index) => <button type="button" className={page === index ? "active" : ""} key={index} onClick={() => onChange(index)}>{index + 1}</button>)}</div><button type="button" disabled={page >= pages - 1} onClick={() => onChange(page + 1)}>Suivant<ChevronRight size={17} /></button></nav>; }
 
 export default function Essai({ isAdmin, assignedUnit, roleResolved }) {
   const formRef = useRef(null); const listRef = useRef(null); const listTableRef = useRef(null); const parameterTableRef = useRef(null); const shouldScrollToListRef = useRef(false); const shouldScrollToTableRef = useRef(false); const shouldScrollToParameterTableRef = useRef(false); const successTimeoutRef = useRef(null); const parameterSuccessTimeoutRef = useRef(null);

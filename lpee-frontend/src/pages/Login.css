@@ -106,6 +106,7 @@
 }
 
 .visual-copy h1 {
+  color: #f6a000;
   max-width: 590px;
   margin: 0;
   font-size: clamp(2.5rem, 4.2vw, 4.5rem);
