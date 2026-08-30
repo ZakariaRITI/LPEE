@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3, Beaker, BookOpen, Boxes, Building2, ChevronDown, ChevronRight,
-  FileText, LayoutDashboard, LogOut, Menu, Settings, UserRound, Wrench, X,
+  LayoutDashboard, LogOut, Menu, Settings, UserRound, Wrench, X,
 } from "lucide-react";
 import api from "../services/api";
 import { clearSession } from "../services/auth";
@@ -20,7 +20,6 @@ import "./Dashboard.css";
 const menuGroups = [
   { label: "Référentiel", icon: BookOpen, items: [["Unité", "unites"], ["Produit", "produits"], ["Équipement", "equipements"], ["Norme", "normes"], ["Essai", "essais"]] },
   { label: "Administration", icon: Settings, items: [["Utilisateur", "utilisateurs"], ["Historique", "historique"]] },
-  { label: "Document", icon: FileText, items: [["Essai", "documents/essais"], ["Norme", "documents/normes"]] },
   { label: "Vue 360", icon: BarChart3, items: [["Accéder à la vue 360", "vue-360"]] },
 ];
 const adminOnlyPaths = ["unites", "utilisateurs", "historique"];
