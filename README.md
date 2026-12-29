@@ -73,11 +73,3 @@ referentiel-essais-lpee/
 5. Les réponses sont retournées au frontend au format JSON.
 
 L'authentification repose sur des jetons JWT transmis dans l'en-tête `Authorization` des requêtes protégées.
-
-## Auteur
-
-**Zakaria RITI**
-
-Projet de Fin d'Année (PFA) — Génie Informatique
-
-Institut Supérieur du Génie Appliqué (IGA)
